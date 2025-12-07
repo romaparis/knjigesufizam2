@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Knjige Sufizam — Biblioteka & Čitač & Medija</title>
+
+<!-- PDF.js (used for flipbook) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.12.313/pdf.min.js"></script>
+<script>pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.12.313/pdf.worker.min.js";</script>
+
+<style>
+:root{
+  --bg:#0b1f15; /* tamnozelena */
+  --panel:#0e2a1b;
+  --gold:#c9b27c;
+  --paper:#f5ecd3;
+  --muted:#d7cab0;
+  --accent:#2b8cff;
+  --card:#143321;
+  --text:#efe6d6;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:Inter,Arial,Helvetica,sans-serif;-webkit-font-smoothing:antialiased}
+header{background:linear-gradient(180deg,var(--panel),#0b2417);padding:18px 16px;border-bottom:4px solid var(--gold);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.header-left{display:flex;flex-direction:column}
+.header-left h1{margin:0;font-size:26px;letter-spacing:1px}
+.header-left .subtitle{font-size:26px;font-weight:700;margin-top:6px;color:var(--gold)}
+.header-right{display:flex;gap:10px;align-items:center}
+.top-nav{background:var(--panel);padding:10px;text-align:center;box-shadow:0 0 10px rgba(0,0,0,0.55);border-bottom:3px solid var(--gold)}
+.top-nav a{color:var(--muted);margin:0 14px;text-decoration:none;font-size:17px}
+.container{max-width:1200px;margin:18px auto;padding:0 16px}
+
+/* Grid books */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:22px}
+.book{background:var(--card);border-radius:10px;padding:12px;box-shadow:0 0 18px rgba(0,0,0,0.6);text-align:center;border:4px solid var(--gold);transition:transform .2s}
+.book:hover{transform:translateY(-6px)}
+.book img{width:100%;height:300px;object-fit:cover;border-radius:8px}
+.book h3{margin:12px 0 8px;font-size:18px}
+.book .open-btn{display:inline-block;padding:8px 12px;background:var(--accent);color:#fff;border-radius:8px;text-decoration:none}
+
+/* sections */
+.section{margin-top:28px}
+.section h2{color:var(--gold);margin:6px 0 14px}
+
+/* Paper frame and flipbook modal */
+.modal{position:fixed;inset:0;background:rgba(3,6,3,0.8);display:none;align-items:center;justify-content:center;z-index:9999;padding:24px}
+.paper-frame{background:linear-gradient(180deg, rgba(255,250,240,0.98), rgba(245,236,211,0.98));border-radius:12px;padding:20px;box-shadow:0 18px 60px rgba(0,0,0,0.8);width:min(96vw,1100px);height:min(90vh,820px);position:relative;overflow:visible}
+.paper-frame::before{content:"";position:absolute;left:50%;transform:translateX(-50%);width:40px;height:120%;top:-10%;background:linear-gradient(90deg, rgba(0,0,0,0.0), rgba(0,0,0,0.28), rgba(0,0,0,0.0));filter:blur(12px);border-radius:6px;mix-blend-mode:multiply}
+.flip-wrapper{width:100%;height:100%;display:flex;align-items:center;justify-content:center;perspective:1600px}
+.flip-inner{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .72s cubic-bezier(.2,.8,.2,1)}
+.face{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;backface-visibility:hidden}
+canvas{border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,0.6);max-width:100%;height:auto;display:block}
+
+/* controls */
+.controls{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.btn{background:#222;border:0;color:var(--text);padding:8px 12px;border-radius:8px;cursor:pointer}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.warn{background:#9b2b2b}
+.info{color:var(--muted);min-width:160px;text-align:center}
+
+/* media players */
+.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.media-card{background:rgba(0,0,0,0.25);padding:12px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,0.6)}
+.media-card img{width:100%;height:150px;object-fit:cover;border-radius:6px}
+.media-card h4{margin:10px 0}
+
+/* footer */
+footer{padding:10px;color:var(--muted);text-align:center;margin-top:20px}
+
+/* responsive tweaks */
+@media (max-width:760px){
+  .book img{height:220px}
+  .header-left h1{font-size:20px}
+  .header-left .subtitle{font-size:20px}
+  .paper-frame{height:82vh;padding:12px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Knjige Sufizam</h1>
+    <div class="subtitle">Derviš Ali</div>
+  </div>
+
+  <div class="header-right">
+    <a class="btn" href="knjige-sufizam.html" style="text-decoration:none;color:var(--text)">Nazad</a>
+    <button class="btn" id="openLibraryBtn">Biblioteka</button>
+  </div>
+</header>
+
+<!-- top navigation (books / series / ilahije) -->
+<div class="top-nav" id="topNav">
+  <a href="#books">Knjige</a>
+  <a href="#serije">Muslimanske Serije</a>
+  <a href="#ilahije">Ilahije</a>
+  <a href="#kontakt">Kontakt</a>
+  <a href="#o-meni">O meni</a>
+</div>
+
+<div class="container">
+
+  <!-- BOOKS GRID -->
+  <section id="books" class="section">
+    <h2>Knjige</h2>
+    <div class="grid" id="booksGrid">
+      <!-- Example book block - kopiraj i dodaj svoje slike i linkove -->
+      <div class="book">
+        <img src="https://i.ibb.co/Q3kJdGVQ/sejh-dzafer-01.jpg" alt="Knjiga 1">
+        <h3>Put Svjetlosti — Šejh Džafer</h3>
+        <a class="open-btn" href="#" data-pdfurl="https://romaparis.github.io/knjiga1/sejh%20dzafer%201%20knjiga.pdf">Čitaj</a>
+      </div>
+
+      <div class="book">
+        <img src="slike/knjiga2.jpg" alt="Knjiga 2">
+        <h3>Naziv knjige 2</h3>
+        <a class="open-btn" href="#" data-pdfurl="pdf/knjiga2.pdf">Čitaj</a>
+      </div>
+
+      <div class="book">
+        <img src="slike/knjiga3.jpg" alt="Knjiga 3">
+        <h3>Naziv knjige 3</h3>
+        <a class="open-btn" href="#" data-pdfurl="pdf/knjiga3.pdf">Čitaj</a>
+      </div>
+
+      <div class="book">
+        <img src="slike/knjiga4.jpg" alt="Knjiga 4">
+        <h3>Naziv knjige 4</h3>
+        <a class="open-btn" href="#" data-pdfurl="pdf/knjiga4.pdf">Čitaj</a>
+      </div>
+
+      <div class="book">
+        <img src="slike/knjiga5.jpg" alt="Knjiga 5">
+        <h3>Naziv knjige 5</h3>
+        <a class="open-btn" href="#" data-pdfurl="pdf/knjiga5.pdf">Čitaj</a>
+      </div>
+
+      <!-- Dodaj više po želji -->
+    </div>
+  </section>
+
+  <!-- SERIES (MP4) -->
+  <section id="serije" class="section">
+    <h2>Muslimanske Serije</h2>
+    <div class="media-grid">
+      <!-- Example series -->
+      <div class="media-card">
+        <img src="slike/serija1.jpg" alt="Serija 1">
+        <h4>Serija 1 — Naslov epizode</h4>
+        <!-- local file example: videos/serija1.mp4 -->
+        <video controls width="100%" preload="metadata" src="videos/serija1.mp4"></video>
+      </div>
+
+      <div class="media-card">
+        <img src="slike/serija2.jpg" alt="Serija 2">
+        <h4>Serija 2 — Naslov</h4>
+        <video controls width="100%" preload="metadata" src="videos/serija2.mp4"></video>
+      </div>
+
+      <!-- Dodaj više video kartica -->
+    </div>
+  </section>
+
+  <!-- ILAHIJE (MP3) -->
+  <section id="ilahije" class="section">
+    <h2>Ilahije</h2>
+    <div class="media-grid" id="ilahijeList">
+      <div class="media-card">
+        <img src="slike/ilahija1.jpg" alt="Ilahija 1">
+        <h4>Ilahija 1 — Interpret</h4>
+        <audio controls preload="none" src="audio/ilahija1.mp3"></audio>
+      </div>
+
+      <div class="media-card">
+        <img src="slike/ilahija2.jpg" alt="Ilahija 2">
+        <h4>Ilahija 2 — Interpret</h4>
+        <audio controls preload="none" src="audio/ilahija2.mp3"></audio>
+      </div>
+
+      <!-- Dodaj više audio kartica -->
+    </div>
+  </section>
+
+  <!-- Kontakt & O meni (placeholders) -->
+  <section id="o-meni" class="section">
+    <h2>O meni</h2>
+    <p style="max-width:850px;color:var(--muted)">Ovdje dodaj kratak tekst o autoru/izdavaču/tekstovima. Na primer: Derviš Ali — prenosilac misli i učenja...</p>
+  </section>
+
+  <section id="kontakt" class="section">
+    <h2>Kontakt</h2>
+    <p style="color:var(--muted)">Email: tvoj-email@example.com</p>
+  </section>
+
+</div>
+
+<footer>© 2025 Knjige Sufizam — Derviš Ali</footer>
+
+<!-- FLIPBOOK MODAL (hidden by default) -->
+<div class="modal" id="readerModal" aria-hidden="true">
+  <div class="paper-frame" role="dialog" aria-modal="true">
+    <div id="loadingNote" style="position:absolute;top:12px;left:50%;transform:translateX(-50%);color:var(--muted)">Učitavanje PDF-a...</div>
+    <div class="flip-wrapper">
+      <div class="flip-inner" id="flipInner">
+        <div class="face" id="faceFront">
+          <div style="display:flex;align-items:center;justify-content:center"><canvas id="canvasFront"></canvas></div>
+        </div>
+        <div class="face" id="faceBack" style="transform:rotateY(180deg)">
+          <div style="display:flex;align-items:center;justify-content:center"><canvas id="canvasBack"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- reader controls -->
+    <div style="display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px">
+      <button class="btn" id="modalPrev">◀ Prethodna</button>
+      <div class="info" id="modalPageInfo">Stranica 0 / 0</div>
+      <button class="btn" id="modalNext">Sledeća ▶</button>
+      <button class="btn" id="modalZoomOut">-</button>
+      <button class="btn" id="modalZoomIn">+</button>
+      <button class="btn primary" id="modalFullscreen">Fullscreen</button>
+      <button class="btn warn" id="modalClose">Zatvori</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================
+   CONFIG & State
+   ============================ */
+// Default PDF (can be changed per book by data-pdfurl attribute)
+const DEFAULT_PDF_URL = "https://romaparis.github.io/knjiga1/sejh%20dzafer%201%20knjiga.pdf";
+
+let pdfDoc = null;
+let pageNum = 1;
+let scale = 1.3; // visual scale; actual fit computed dynamically
+let isFlipping = false;
+let pendingRender = null;
+
+/* DOM references for modal reader */
+const modal = document.getElementById('readerModal');
+const canvasFront = document.getElementById('canvasFront');
+const canvasBack = document.getElementById('canvasBack');
+const ctxFront = canvasFront.getContext('2d');
+const ctxBack = canvasBack.getContext('2d');
+const flipInner = document.getElementById('flipInner');
+const loadingNote = document.getElementById('loadingNote');
+const modalPageInfo = document.getElementById('modalPageInfo');
+
+/* Utilities: compute fit scale for a given PDF page size to paper-frame */
+function computeScaleForViewport(pageWidth, pageHeight){
+  const frame = document.querySelector('.paper-frame').getBoundingClientRect();
+  const maxW = Math.min(frame.width - 40, 1200);
+  const maxH = Math.min(frame.height - 80, 1000);
+  const scaleX = maxW / pageWidth;
+  const scaleY = maxH / pageHeight;
+  return Math.min(scaleX, scaleY, 1.8);
+}
+
+/* Render helpers */
+function renderPageToCanvas(pdfPage, targetCanvas, targetCtx, viewScale){
+  const viewport = pdfPage.getViewport({ scale: viewScale });
+  // set high-res canvas
+  targetCanvas.width = Math.floor(viewport.width);
+  targetCanvas.height = Math.floor(viewport.height);
+  // responsive css sizing
+  const frame = document.querySelector('.paper-frame').getBoundingClientRect();
+  const maxW = Math.min(frame.width - 40, 1200);
+  if(targetCanvas.width > maxW){
+    const shrink = maxW / targetCanvas.width;
+    targetCanvas.style.width = Math.round(targetCanvas.width * shrink) + 'px';
+  } else {
+    targetCanvas.style.width = targetCanvas.width + 'px';
+  }
+  return pdfPage.render({ canvasContext: targetCtx, viewport }).promise;
+}
+
+/* Show modal & load PDF */
+function openReader(pdfUrl){
+  modal.style.display = 'flex';
+  modal.setAttribute('aria-hidden','false');
+  loadingNote.style.display = 'block';
+  // load PDF
+  pdfjsLib.getDocument(pdfUrl || DEFAULT_PDF_URL).promise.then(pdf=>{
+    pdfDoc = pdf;
+    // try load saved page for this PDF (by url)
+    const saved = localStorage.getItem('last_'+(pdfUrl||DEFAULT_PDF_URL));
+    pageNum = saved ? parseInt(saved,10) : 1;
+    if(pageNum < 1) pageNum = 1;
+    if(pageNum > pdfDoc.numPages) pageNum = 1;
+    // render first view
+    renderCurrentPage();
+  }).catch(err=>{
+    console.error("PDF load err",err);
+    loadingNote.textContent = "Ne može da učita PDF (možda CORS ili greška).";
+  });
+}
+
+/* Render current page into front canvas */
+function renderCurrentPage(){
+  if(!pdfDoc) return;
+  loadingNote.style.display = 'block';
+  pdfDoc.getPage(pageNum).then(page=>{
+    // compute fit scale for PDF page natural size
+    const viewport = page.getViewport({ scale: 1.0 });
+    const fitScale = computeScaleForViewport(viewport.width, viewport.height);
+    scale = fitScale;
+    return renderPageToCanvas(page, canvasFront, ctxFront, scale);
+  }).then(()=>{
+    loadingNote.style.display = 'none';
+    modalPageInfo.textContent = `Stranica ${pageNum} / ${pdfDoc.numPages}`;
+    saveLastAuto();
+  }).catch(err=>{
+    console.error('render err',err);
+    loadingNote.textContent = "Greška pri renderovanju stranice.";
+  });
+}
+
+/* Flip to new page with animation - direction 'left' means next, 'right' means prev */
+function flipTo(newPage, direction){
+  if(!pdfDoc || isFlipping) return;
+  if(newPage < 1 || newPage > pdfDoc.numPages) return;
+  isFlipping = true;
+  loadingNote.style.display = 'block';
+  pdfDoc.getPage(newPage).then(page=>{
+    const viewport = page.getViewport({ scale: 1.0 });
+    const fitScale = computeScaleForViewport(viewport.width, viewport.height);
+    // render into back canvas
+    return renderPageToCanvas(page, canvasBack, ctxBack, fitScale);
+  }).then(()=>{
+    loadingNote.style.display = 'none';
+    // animate
+    if(direction === 'left') flipInner.style.transform = "rotateY(-180deg)";
+    else flipInner.style.transform = "rotateY(180deg)";
+    // simple sound
+    playClick();
+    setTimeout(()=>{
+      // copy back canvas into front to keep continuity
+      try{
+        canvasFront.width = canvasBack.width;
+        canvasFront.height = canvasBack.height;
+        canvasFront.style.width = canvasBack.style.width;
+        ctxFront.clearRect(0,0,canvasFront.width,canvasFront.height);
+        ctxFront.drawImage(canvasBack,0,0);
+      }catch(e){ console.warn('copy error',e); }
+      // reset transform (without visible flicker)
+      flipInner.style.transition = 'none';
+      flipInner.style.transform = 'rotateY(0deg)';
+      void flipInner.offsetWidth;
+      flipInner.style.transition = 'transform .72s cubic-bezier(.2,.8,.2,1)';
+      pageNum = newPage;
+      modalPageInfo.textContent = `Stranica ${pageNum} / ${pdfDoc.numPages}`;
+      isFlipping = false;
+      saveLastAuto();
+    },720);
+  }).catch(err=>{
+    console.error('flip err',err);
+    isFlipping = false;
+    loadingNote.style.display = 'none';
+  });
+}
+
+/* Navigation helpers */
+function nextPage(){ if(!pdfDoc) return; if(pageNum>=pdfDoc.numPages) return; flipTo(pageNum+1,'left'); }
+function prevPage(){ if(!pdfDoc) return; if(pageNum<=1) return; flipTo(pageNum-1,'right'); }
+
+/* Zoom controls re-rendering current page at different scale (approx) */
+function zoomIn(){ scale = +(scale + 0.2).toFixed(2); renderCurrentPage(); }
+function zoomOut(){ if(scale>0.6){ scale = +(scale - 0.2).toFixed(2); renderCurrentPage(); } }
+
+/* Fullscreen for modal */
+document.getElementById('modalFullscreen').addEventListener('click', ()=>{
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen().catch(()=>{});
+});
+
+/* Close modal */
+document.getElementById('modalClose').addEventListener('click', ()=>{
+  modal.style.display = 'none';
+  modal.setAttribute('aria-hidden','true');
+});
+
+/* Modal controls */
+document.getElementById('modalNext').addEventListener('click', nextPage);
+document.getElementById('modalPrev').addEventListener('click', prevPage);
+document.getElementById('modalZoomIn').addEventListener('click', zoomIn);
+document.getElementById('modalZoomOut').addEventListener('click', zoomOut);
+
+/* Hook book "Čitaj" buttons */
+document.querySelectorAll('.open-btn').forEach(btn=>{
+  btn.addEventListener('click', (e)=>{
+    e.preventDefault();
+    const pdf = btn.getAttribute('data-pdfurl') || DEFAULT_PDF_URL;
+    openReader(pdf);
+  });
+});
+
+/* Keyboard navigation for modal */
+document.addEventListener('keydown', (e)=>{
+  if(modal.style.display === 'flex'){
+    if(e.key === 'ArrowRight') nextPage();
+    if(e.key === 'ArrowLeft') prevPage();
+    if(e.key === '+') zoomIn();
+    if(e.key === '-') zoomOut();
+    if(e.key === 'Escape') { modal.style.display = 'none'; modal.setAttribute('aria-hidden','true'); }
+  }
+});
+
+/* Save/Load last page per PDF URL */
+function saveLastAuto(){
+  if(!pdfDoc) return;
+  const key = 'last_'+(pdfDoc._pdfInfo ? pdfDoc._pdfInfo.fingerprint : 'local');
+  try{ localStorage.setItem(key,pageNum); }catch(e){}
+}
+function loadLastForUrl(url){
+  try{ const p = localStorage.getItem('last_'+url); return p ? parseInt(p,10) : 1; }catch(e){ return 1; }
+}
+
+/* Basic page-turn sound using WebAudio */
+let audioCtx = null;
+function playClick(){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(700, audioCtx.currentTime);
+    g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.12, audioCtx.currentTime + 0.001);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start();
+    o.stop(audioCtx.currentTime + 0.2);
+  }catch(e){}
+}
+
+/* initialize: attach other UI handlers */
+document.getElementById('openLibraryBtn').addEventListener('click', ()=>{ window.scrollTo({top:0,behavior:'smooth'}); });
+
+/* fullscreen top button */
+document.querySelector('.header-right .btn:first-child')?.addEventListener('click', ()=>{ window.location.href='knjige-sufizam.html'; });
+
+/* Download button for PDF - opens the default URL of current book (if any) */
+document.getElementById('downloadBtn')?.addEventListener('click', ()=>{
+  // open default PDF in new tab
+  window.open(DEFAULT_PDF_URL,'_blank');
+});
+
+/* touch swipe on the paper frame to allow next/prev */
+let touchStartX=0, touchEndX=0;
+document.querySelector('.paper-frame')?.addEventListener('touchstart',(e)=>{ if(e.touches && e.touches.length===1) touchStartX = e.touches[0].clientX; });
+document.querySelector('.paper-frame')?.addEventListener('touchmove',(e)=>{ if(e.touches && e.touches.length===1) touchEndX = e.touches[0].clientX; });
+document.querySelector('.paper-frame')?.addEventListener('touchend',()=>{
+  const dx = touchEndX - touchStartX;
+  const threshold = 40;
+  if(Math.abs(dx) > threshold){
+    if(dx < 0) nextPage(); else prevPage();
+  }
+  touchStartX=touchEndX=0;
+});
+
+/* Re-render on resize to fit properly */
+let resizeTimer=null;
+window.addEventListener('resize', ()=>{ if(resizeTimer) clearTimeout(resizeTimer); resizeTimer = setTimeout(()=>{ if(modal.style.display==='flex') renderCurrentPage(); },200); });
+
+/* Initialize */
+console.log("Setup complete. Add your files into /slike, /pdf, /videos, /audio as explained.");
+</script>
+
+</body>
+</html>
